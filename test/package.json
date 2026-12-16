@@ -1,0 +1,9 @@
+{
+  "name": "agritech-m5-tests",
+  "version": "1.0.0",
+  "description": "Module M5: Testing, Validation & Bug Fixing for AgriTech MERN Platform",
+  "type": "module",
+  "scripts": {
+    "test": "node --test m5_1_auth_rbac.test.js m5_2_marketplace_orders.test.js m5_3_leasing_complaints.test.js m5_4_ui_validation.test.js"
+  }
+}

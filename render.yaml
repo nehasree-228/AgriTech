@@ -1,6 +1,7 @@
 services:
   - type: web
     name: agritech
+    plan: free
     runtime: node
     buildCommand: npm run build
     startCommand: npm start

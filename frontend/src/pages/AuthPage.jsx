@@ -3,6 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { Sprout, KeyRound, UserPlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 
+const SHOW_DEMO_ACCOUNTS =
+  import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO_LOGIN === 'true';
+
 const DEMO_ACCOUNTS = [
   { label: 'Farmer', email: 'farmer@agritech.in', desc: 'List produce, deals & lease land' },
   { label: 'Customer', email: 'customer@agritech.in', desc: 'Browse & buy fresh produce' },
@@ -84,8 +87,18 @@ export default function AuthPage() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 grid lg:grid-cols-12 gap-8 items-start">
-      <div className="lg:col-span-7 bg-white rounded-xl border border-[#DDE4DE] p-6 sm:p-8 shadow-xs">
+    <div
+      className={`mx-auto px-4 sm:px-6 py-10 ${
+        SHOW_DEMO_ACCOUNTS
+          ? 'max-w-5xl grid lg:grid-cols-12 gap-8 items-start'
+          : 'max-w-lg'
+      }`}
+    >
+      <div
+        className={`${
+          SHOW_DEMO_ACCOUNTS ? 'lg:col-span-7' : ''
+        } bg-white rounded-xl border border-[#DDE4DE] p-6 sm:p-8 shadow-xs`}
+      >
         <div className="flex items-center justify-between mb-6">
           <div>
             <h1 className="text-2xl font-extrabold text-[#14241B]">
@@ -274,30 +287,32 @@ export default function AuthPage() {
         </form>
       </div>
 
-      <div className="lg:col-span-5 bg-white rounded-xl border border-[#DDE4DE] p-6">
-        <h2 className="font-bold text-base text-[#14241B]">Quick Role Switcher (Demo)</h2>
-        <p className="text-xs text-[#526358] mt-1 mb-4">
-          Explore every stakeholder workflow instantly with seeded credentials (password:{' '}
-          <code className="px-1.5 py-0.5 rounded bg-[#F4F6F4] text-[#14241B]">password123</code>).
-        </p>
-        <div className="space-y-2">
-          {DEMO_ACCOUNTS.map((acc) => (
-            <button
-              key={acc.email}
-              type="button"
-              disabled={loading}
-              onClick={() => handleDemoLogin(acc.email)}
-              className="w-full text-left px-3.5 py-2.5 rounded-lg border border-[#DDE4DE] hover:border-[#1B6B42] hover:bg-[#F7FAF8] transition-colors flex items-center justify-between gap-3 cursor-pointer"
-            >
-              <div>
-                <div className="text-sm font-semibold text-[#14241B]">{acc.label}</div>
-                <div className="text-xs text-[#526358]">{acc.desc}</div>
-              </div>
-              <span className="text-xs font-semibold text-[#1B6B42] shrink-0">Enter →</span>
-            </button>
-          ))}
+      {SHOW_DEMO_ACCOUNTS && (
+        <div className="lg:col-span-5 bg-white rounded-xl border border-[#DDE4DE] p-6">
+          <h2 className="font-bold text-base text-[#14241B]">Quick Role Switcher (Demo)</h2>
+          <p className="text-xs text-[#526358] mt-1 mb-4">
+            Explore every stakeholder workflow instantly with seeded credentials (password:{' '}
+            <code className="px-1.5 py-0.5 rounded bg-[#F4F6F4] text-[#14241B]">password123</code>).
+          </p>
+          <div className="space-y-2">
+            {DEMO_ACCOUNTS.map((acc) => (
+              <button
+                key={acc.email}
+                type="button"
+                disabled={loading}
+                onClick={() => handleDemoLogin(acc.email)}
+                className="w-full text-left px-3.5 py-2.5 rounded-lg border border-[#DDE4DE] hover:border-[#1B6B42] hover:bg-[#F7FAF8] transition-colors flex items-center justify-between gap-3 cursor-pointer"
+              >
+                <div>
+                  <div className="text-sm font-semibold text-[#14241B]">{acc.label}</div>
+                  <div className="text-xs text-[#526358]">{acc.desc}</div>
+                </div>
+                <span className="text-xs font-semibold text-[#1B6B42] shrink-0">Enter →</span>
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

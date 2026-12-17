@@ -15,7 +15,7 @@ export default function LandLeasingPage() {
   const [waterAvailability, setWaterAvailability] = useState('All');
   const [status, setStatus] = useState('All');
   const [activeLand, setActiveLand] = useState(null);
-  const [feedback, setFeedback] = useState('');
+  const [feedback, setFeedback] = useState({ message: '', type: 'success' });
 
   const [leaseForm, setLeaseForm] = useState({
     durationMonths: 12,
@@ -38,7 +38,11 @@ export default function LandLeasingPage() {
       if (user?.role === 'farmer') {
         const reqRes = await apiRequest('/lands/lease-requests/me');
         setMyRequests(reqRes.leaseRequests || []);
+      } else {
+        setMyRequests([]);
       }
+    } catch (err) {
+      setFeedback({ message: err.message || 'Failed to load land listings.', type: 'error' });
     } finally {
       setLoading(false);
     }
@@ -63,10 +67,10 @@ export default function LandLeasingPage() {
       });
       setActiveLand(null);
       setLeaseForm({ durationMonths: 12, proposedCrop: '', offeredPrice: '', message: '' });
-      setFeedback('Lease request submitted to the landowner.');
+      setFeedback({ message: 'Lease request submitted to the landowner.', type: 'success' });
       loadData();
     } catch (err) {
-      setFeedback(err.message);
+      setFeedback({ message: err.message || 'Unable to submit lease request.', type: 'error' });
     }
   }
 
@@ -83,13 +87,24 @@ export default function LandLeasingPage() {
         </div>
       </div>
 
-      {feedback && (
-        <div className="p-3.5 rounded-lg bg-[#E9F3ED] border border-[#B7D7C5] text-sm text-[#1B6B42] flex items-center justify-between">
+      {feedback.message && (
+        <div
+          className={`p-3.5 rounded-lg border text-sm flex items-center justify-between ${
+            feedback.type === 'error'
+              ? 'bg-[#FDF3F1] border-[#E5C6BE] text-[#B84A2D]'
+              : 'bg-[#E9F3ED] border-[#B7D7C5] text-[#1B6B42]'
+          }`}
+        >
           <span className="flex items-center gap-2 font-medium">
-            <CheckCircle2 className="w-4 h-4" />
-            {feedback}
+            {feedback.type !== 'error' && <CheckCircle2 className="w-4 h-4" />}
+            {feedback.message}
           </span>
-          <button type="button" onClick={() => setFeedback('')} className="cursor-pointer">
+          <button
+            type="button"
+            onClick={() => setFeedback({ message: '', type: 'success' })}
+            className="cursor-pointer"
+            aria-label="Dismiss message"
+          >
             <X className="w-4 h-4" />
           </button>
         </div>

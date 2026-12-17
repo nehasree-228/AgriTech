@@ -39,7 +39,9 @@ before(async () => {
 });
 
 after(async () => {
-  await new Promise((resolve) => server.close(resolve));
+  if (server) {
+    await new Promise((resolve) => server.close(resolve));
+  }
   await disconnectDB();
 });
 
@@ -160,5 +162,66 @@ describe('AgriTech MERN API', () => {
     assert.ok(statsRes.data.kpis.totalUsers >= 8);
     assert.ok(statsRes.data.kpis.totalOrders >= 4);
     assert.ok(Array.isArray(statsRes.data.usersByRole));
+  });
+
+  it('safely handles regex search metacharacters and invalid ObjectIds', async () => {
+    const regexSearch = await req('/products?search=' + encodeURIComponent('[organic('));
+    assert.equal(regexSearch.status, 200);
+    assert.ok(Array.isArray(regexSearch.data.products));
+
+    const landRegex = await req('/lands?search=' + encodeURIComponent('river)('));
+    assert.equal(landRegex.status, 200);
+    assert.ok(Array.isArray(landRegex.data.lands));
+
+    const invalidId = await req('/products/not-a-valid-objectid');
+    assert.equal(invalidId.status, 400);
+  });
+
+  it('prevents partial stock deduction when a multi-item order fails validation', async () => {
+    const beforeProd = await req(`/products/${createdProductId}`);
+    const qtyBefore = beforeProd.data.product.quantity;
+
+    const failedOrder = await req('/orders', {
+      method: 'POST',
+      token: customerToken,
+      body: {
+        items: [
+          { productId: createdProductId, quantity: 2 },
+          { productId: createdProductId, quantity: qtyBefore },
+        ],
+        deliveryAddress: '12 MG Road, Pune',
+      },
+    });
+    assert.equal(failedOrder.status, 400);
+
+    const afterProd = await req(`/products/${createdProductId}`);
+    assert.equal(afterProd.data.product.quantity, qtyBefore);
+  });
+
+  it('rejects status updates on cancelled orders', async () => {
+    const orderRes = await req('/orders', {
+      method: 'POST',
+      token: customerToken,
+      body: {
+        items: [{ productId: createdProductId, quantity: 1 }],
+        deliveryAddress: '12 MG Road, Pune',
+      },
+    });
+    assert.equal(orderRes.status, 201);
+    const orderId = orderRes.data.order._id;
+
+    const cancelRes = await req(`/orders/${orderId}/status`, {
+      method: 'PATCH',
+      token: customerToken,
+      body: { status: 'cancelled' },
+    });
+    assert.equal(cancelRes.status, 200);
+
+    const reconfirmRes = await req(`/orders/${orderId}/status`, {
+      method: 'PATCH',
+      token: farmerToken,
+      body: { status: 'confirmed' },
+    });
+    assert.equal(reconfirmRes.status, 400);
   });
 });

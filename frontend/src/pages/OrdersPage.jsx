@@ -17,13 +17,21 @@ export default function OrdersPage() {
   const [scope, setScope] = useState(user?.role === 'farmer' ? 'farmer' : 'my');
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    setScope(user?.role === 'farmer' ? 'farmer' : 'my');
+  }, [user?.role]);
 
   async function loadOrders() {
     setLoading(true);
+    setError('');
     try {
       const endpoint = scope === 'farmer' ? '/orders/farmer' : '/orders/my';
       const res = await apiRequest(endpoint);
       setOrders(res.orders || []);
+    } catch (err) {
+      setError(err.message || 'Unable to load orders.');
     } finally {
       setLoading(false);
     }
@@ -34,11 +42,16 @@ export default function OrdersPage() {
   }, [scope, user]);
 
   async function updateStatus(orderId, status) {
-    await apiRequest(`/orders/${orderId}/status`, {
-      method: 'PATCH',
-      body: { status },
-    });
-    loadOrders();
+    setError('');
+    try {
+      await apiRequest(`/orders/${orderId}/status`, {
+        method: 'PATCH',
+        body: { status },
+      });
+      loadOrders();
+    } catch (err) {
+      setError(err.message || 'Failed to update order status.');
+    }
   }
 
   return (
@@ -74,6 +87,12 @@ export default function OrdersPage() {
           </div>
         )}
       </div>
+
+      {error && (
+        <div className="p-3.5 rounded-lg bg-[#FDF3F1] border border-[#E5C6BE] text-sm text-[#B84A2D]">
+          {error}
+        </div>
+      )}
 
       {loading ? (
         <div className="space-y-3">

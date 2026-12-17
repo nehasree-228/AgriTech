@@ -17,24 +17,39 @@ router.post('/', protect, authorize(...BUYER_ROLES), async (req, res, next) => {
       return res.status(400).json({ message: 'Delivery address is required' });
     }
 
-    const orderItems = [];
-    let totalAmount = 0;
+    const validatedItems = [];
+    const requestedQtyByProduct = new Map();
+    const productCache = new Map();
 
     for (const entry of items) {
       const qty = Number(entry.quantity);
-      if (!entry.productId || !Number.isFinite(qty) || qty < 1) {
+      if (!entry.productId || !Number.isFinite(qty) || qty < 1 || !Number.isInteger(qty)) {
         return res.status(400).json({ message: 'Invalid order item or quantity' });
       }
-      const product = await Product.findById(entry.productId);
-      if (!product || !product.isAvailable) {
-        return res.status(404).json({ message: `Product unavailable: ${entry.productId}` });
+      const key = String(entry.productId);
+      let product = productCache.get(key);
+      if (!product) {
+        product = await Product.findById(entry.productId);
+        if (!product || !product.isAvailable) {
+          return res.status(404).json({ message: `Product unavailable: ${entry.productId}` });
+        }
+        productCache.set(key, product);
       }
-      if (product.quantity < qty) {
+
+      const nextRequested = (requestedQtyByProduct.get(key) || 0) + qty;
+      if (product.quantity < nextRequested) {
         return res.status(400).json({
           message: `Insufficient stock for ${product.name}. Available: ${product.quantity} ${product.unit}`,
         });
       }
+      requestedQtyByProduct.set(key, nextRequested);
+      validatedItems.push({ product, qty });
+    }
 
+    const orderItems = [];
+    let totalAmount = 0;
+
+    for (const { product, qty } of validatedItems) {
       const unitPrice = product.effectivePrice;
       const subtotal = Number((unitPrice * qty).toFixed(2));
       totalAmount += subtotal;
@@ -48,8 +63,11 @@ router.post('/', protect, authorize(...BUYER_ROLES), async (req, res, next) => {
         quantity: qty,
         subtotal,
       });
+    }
 
-      product.quantity -= qty;
+    for (const [key, totalQty] of requestedQtyByProduct.entries()) {
+      const product = productCache.get(key);
+      product.quantity -= totalQty;
       if (product.quantity === 0) {
         product.isAvailable = false;
       }
@@ -121,6 +139,12 @@ router.patch('/:id/status', protect, authorize('farmer', 'admin', 'customer', 's
     const order = await Order.findById(req.params.id);
     if (!order) {
       return res.status(404).json({ message: 'Order not found' });
+    }
+
+    if (['cancelled', 'delivered'].includes(order.status)) {
+      return res.status(400).json({
+        message: `Order is already ${order.status} and cannot be updated`,
+      });
     }
 
     const isFarmerOnOrder = order.items.some(

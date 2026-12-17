@@ -16,13 +16,18 @@ router.get('/', async (req, res, next) => {
       filter.waterAvailability = waterAvailability;
     if (status && status !== 'All') filter.status = status;
     if (landownerId) filter.landowner = landownerId;
-    if (minAcreage) filter.acreage = { $gte: Number(minAcreage) };
-    if (maxPrice) filter.rentalPrice = { $lte: Number(maxPrice) };
+    if (minAcreage !== undefined && minAcreage !== '' && Number.isFinite(Number(minAcreage))) {
+      filter.acreage = { $gte: Number(minAcreage) };
+    }
+    if (maxPrice !== undefined && maxPrice !== '' && Number.isFinite(Number(maxPrice))) {
+      filter.rentalPrice = { $lte: Number(maxPrice) };
+    }
     if (search) {
+      const safeSearch = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       filter.$or = [
-        { title: { $regex: search, $options: 'i' } },
-        { location: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } },
+        { title: { $regex: safeSearch, $options: 'i' } },
+        { location: { $regex: safeSearch, $options: 'i' } },
+        { description: { $regex: safeSearch, $options: 'i' } },
       ];
     }
 
@@ -87,6 +92,7 @@ router.delete('/:id', protect, authorize('landowner', 'admin'), async (req, res,
     if (req.user.role !== 'admin' && land.landowner.toString() !== req.user._id.toString()) {
       return res.status(403).json({ message: 'You can only delete your own land listings' });
     }
+    await LeaseRequest.deleteMany({ land: land._id });
     await land.deleteOne();
     res.json({ message: 'Land listing deleted' });
   } catch (err) {
@@ -169,12 +175,33 @@ router.patch('/lease-requests/:requestId', protect, async (req, res, next) => {
       return res.status(400).json({ message: 'Invalid status update' });
     }
 
+    if (leaseRequest.status !== 'pending') {
+      return res.status(400).json({
+        message: `Lease request is already ${leaseRequest.status}`,
+      });
+    }
+
+    if (status === 'approved') {
+      const land = await Land.findById(leaseRequest.land);
+      if (!land) {
+        return res.status(404).json({ message: 'Associated land listing not found' });
+      }
+      if (land.status !== 'available') {
+        return res.status(400).json({ message: 'This land parcel is already leased' });
+      }
+      land.status = 'leased';
+      await land.save();
+    }
+
     leaseRequest.status = status;
     if (landownerNote !== undefined) leaseRequest.landownerNote = landownerNote;
     await leaseRequest.save();
 
     if (status === 'approved') {
-      await Land.findByIdAndUpdate(leaseRequest.land, { status: 'leased' });
+      await LeaseRequest.updateMany(
+        { land: leaseRequest.land, _id: { $ne: leaseRequest._id }, status: 'pending' },
+        { status: 'rejected', landownerNote: 'Land leased to another applicant' }
+      );
     }
 
     res.json({ leaseRequest });

@@ -8,6 +8,7 @@ export default function LandownerDeskPage() {
   const [lands, setLands] = useState([]);
   const [requests, setRequests] = useState([]);
   const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
 
   const [form, setForm] = useState({
     title: '',
@@ -23,12 +24,16 @@ export default function LandownerDeskPage() {
 
   async function loadAll() {
     if (!user) return;
-    const [landRes, reqRes] = await Promise.all([
-      apiRequest(`/lands?landownerId=${user._id}`),
-      apiRequest('/lands/lease-requests/me'),
-    ]);
-    setLands(landRes.lands || []);
-    setRequests(reqRes.leaseRequests || []);
+    try {
+      const [landRes, reqRes] = await Promise.all([
+        apiRequest(`/lands?landownerId=${user._id}`),
+        apiRequest('/lands/lease-requests/me'),
+      ]);
+      setLands(landRes.lands || []);
+      setRequests(reqRes.leaseRequests || []);
+    } catch (err) {
+      setError(err.message || 'Failed to load landowner data.');
+    }
   }
 
   useEffect(() => {
@@ -37,47 +42,64 @@ export default function LandownerDeskPage() {
 
   async function handleCreateLand(e) {
     e.preventDefault();
-    await apiRequest('/lands', {
-      method: 'POST',
-      body: {
-        title: form.title,
-        location: form.location,
-        soilType: form.soilType,
-        waterAvailability: form.waterAvailability,
-        acreage: Number(form.acreage),
-        rentalPrice: Number(form.rentalPrice),
-        rentalPeriod: form.rentalPeriod,
-        description: form.description,
-        images: form.imageUrl ? [form.imageUrl] : [],
-      },
-    });
-    setForm({
-      title: '',
-      location: '',
-      soilType: 'Alluvial',
-      waterAvailability: 'Canal Irrigation',
-      acreage: '',
-      rentalPrice: '',
-      rentalPeriod: 'monthly',
-      description: '',
-      imageUrl: '',
-    });
-    setNotice('Agricultural land parcel published.');
-    loadAll();
+    setError('');
+    setNotice('');
+    try {
+      await apiRequest('/lands', {
+        method: 'POST',
+        body: {
+          title: form.title,
+          location: form.location,
+          soilType: form.soilType,
+          waterAvailability: form.waterAvailability,
+          acreage: Number(form.acreage),
+          rentalPrice: Number(form.rentalPrice),
+          rentalPeriod: form.rentalPeriod,
+          description: form.description,
+          images: form.imageUrl ? [form.imageUrl] : [],
+        },
+      });
+      setForm({
+        title: '',
+        location: '',
+        soilType: 'Alluvial',
+        waterAvailability: 'Canal Irrigation',
+        acreage: '',
+        rentalPrice: '',
+        rentalPeriod: 'monthly',
+        description: '',
+        imageUrl: '',
+      });
+      setNotice('Agricultural land parcel published.');
+      loadAll();
+    } catch (err) {
+      setError(err.message || 'Failed to publish land parcel.');
+    }
   }
 
   async function handleDecision(requestId, status) {
-    await apiRequest(`/lands/lease-requests/${requestId}`, {
-      method: 'PATCH',
-      body: { status },
-    });
-    setNotice(`Lease request ${status}.`);
-    loadAll();
+    setError('');
+    setNotice('');
+    try {
+      await apiRequest(`/lands/lease-requests/${requestId}`, {
+        method: 'PATCH',
+        body: { status },
+      });
+      setNotice(`Lease request ${status}.`);
+      loadAll();
+    } catch (err) {
+      setError(err.message || 'Failed to update lease request.');
+    }
   }
 
   async function handleDeleteLand(id) {
-    await apiRequest(`/lands/${id}`, { method: 'DELETE' });
-    loadAll();
+    setError('');
+    try {
+      await apiRequest(`/lands/${id}`, { method: 'DELETE' });
+      loadAll();
+    } catch (err) {
+      setError(err.message || 'Failed to delete land listing.');
+    }
   }
 
   return (
@@ -88,6 +110,12 @@ export default function LandownerDeskPage() {
           Publish arable land parcels and review incoming lease proposals from verified farmers.
         </p>
       </div>
+
+      {error && (
+        <div className="p-3 rounded-lg bg-[#FDF3F1] border border-[#E5C6BE] text-sm text-[#B84A2D] font-medium">
+          {error}
+        </div>
+      )}
 
       {notice && (
         <div className="p-3 rounded-lg bg-[#E9F3ED] border border-[#B7D7C5] text-sm text-[#1B6B42] font-medium">
@@ -196,6 +224,18 @@ export default function LandownerDeskPage() {
                 <option value="yearly">yearly</option>
               </select>
             </div>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#425449] mb-1">
+              Land Image URL (optional)
+            </label>
+            <input
+              type="url"
+              value={form.imageUrl}
+              onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
+              placeholder="https://images.unsplash.com/..."
+              className="w-full px-3 py-2 rounded-lg border border-[#DDE4DE] text-sm"
+            />
           </div>
           <div>
             <label className="block text-xs font-semibold text-[#425449] mb-1">Description</label>

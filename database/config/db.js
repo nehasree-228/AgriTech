@@ -7,19 +7,24 @@ let memoryServer = null;
  * mongodb-memory-server when USE_MEMORY_DB=true or 'auto' in local dev.
  */
 export async function connectDB() {
-  const uri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/agritech';
+  const isProd = process.env.NODE_ENV === 'production';
+  const uri = process.env.MONGODB_URI || (isProd ? '' : 'mongodb://127.0.0.1:27017/agritech');
   const mode = process.env.USE_MEMORY_DB || 'auto';
 
-  if (mode === 'true') {
+  if (mode === 'true' && !isProd) {
     return startMemoryMongo();
   }
 
+  if (isProd && !uri) {
+    throw new Error('MONGODB_URI environment variable must be set in production');
+  }
+
   try {
-    await mongoose.connect(uri, { serverSelectionTimeoutMS: 2500 });
+    await mongoose.connect(uri, { serverSelectionTimeoutMS: 5000 });
     console.log(`MongoDB connected: ${mongoose.connection.host}`);
     return mongoose.connection;
   } catch (err) {
-    if (mode === 'auto' && process.env.NODE_ENV !== 'production') {
+    if (mode === 'auto' && !isProd) {
       console.warn('Local MongoDB unreachable; starting in-memory MongoDB for dev...');
       return startMemoryMongo();
     }

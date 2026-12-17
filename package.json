@@ -1,0 +1,16 @@
+{
+  "name": "agritech-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AgriTech MERN Stack Platform (Single-service production orchestration)",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "install:all": "npm --prefix database ci && npm --prefix backend ci && npm --prefix frontend ci",
+    "build": "npm --prefix database ci --omit=dev && npm --prefix backend ci --omit=dev && npm --prefix frontend ci && npm --prefix frontend run build",
+    "start": "node backend/src/server.js",
+    "test": "npm --prefix backend test && npm --prefix test test"
+  }
+}

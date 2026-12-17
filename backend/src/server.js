@@ -8,7 +8,9 @@ const PORT = process.env.PORT || 5000;
 async function start() {
   try {
     await connectDB();
-    await seedIfEmpty();
+    if (process.env.NODE_ENV !== 'production' || process.env.SEED_ON_EMPTY === 'true') {
+      await seedIfEmpty();
+    }
     app.listen(PORT, () => {
       console.log(`AgriTech API server running on http://localhost:${PORT}`);
     });

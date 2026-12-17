@@ -42,3 +42,23 @@ npm run dev
 | **Goshala** | `goshala@agritech.in` | Fodder & dairy procurement |
 | **Landowner** | `landowner@agritech.in` | List farmland parcels, approve/reject farmer lease requests |
 | **Administrator** | `admin@agritech.in` | Platform KPIs (MongoDB Aggregation), user governance, complaint resolution |
+
+## Production Deployment (Single-Service Node / Docker)
+
+In production (`NODE_ENV=production`), the Express server serves both `/api/*` and the compiled React bundle from `frontend/dist`, enforces `JWT_SECRET` and `MONGODB_URI`, disables automatic demo seeding (`SEED_ON_EMPTY=false`), and hides the demo quick-login panel.
+
+### Option A: Render (`render.yaml`)
+1. Push this repository to GitHub (`origin/main`).
+2. In Render, choose **New + -> Blueprint** and select this repository (`render.yaml` is auto-detected).
+3. Provide your MongoDB Atlas connection string for `MONGODB_URI` (and optionally `CLIENT_URL` set to your `https://<service>.onrender.com` URL).
+
+### Option B: Railway / Docker (`Dockerfile` & `railway.toml`)
+1. Connect this repository in Railway (uses `Dockerfile` + `railway.toml`) or build locally with `docker build -t agritech .`.
+2. Set environment variables:
+   - `NODE_ENV=production`
+   - `MONGODB_URI=<your MongoDB Atlas URI>`
+   - `JWT_SECRET=<strong random secret>`
+   - `USE_MEMORY_DB=false`
+   - `SEED_ON_EMPTY=false` (set to `true` only if you want initial sample catalog data seeded on an empty database)
+   - `CLIENT_URL=https://<your-domain>`
+3. Health check endpoint: `GET /api/health`.

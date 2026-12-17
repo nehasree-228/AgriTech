@@ -5,11 +5,18 @@ export function notFound(req, res, next) {
 }
 
 export function errorHandler(err, req, res, _next) {
-  const status = err.statusCode || (err.name === 'ValidationError' ? 400 : 500);
-  const message =
-    err.code === 11000
-      ? 'An account with this email already exists'
-      : err.message || 'Internal server error';
+  let status = err.statusCode || (err.name === 'ValidationError' ? 400 : 500);
+  let message = err.message || 'Internal server error';
+
+  if (err.name === 'CastError') {
+    status = 400;
+    message = `Invalid ${err.path || 'identifier'} format`;
+  } else if (err.code === 11000) {
+    status = 409;
+    const dupField = Object.keys(err.keyPattern || {})[0] || 'value';
+    message = `A record with this ${dupField} already exists`;
+  }
+
   res.status(status).json({
     message,
     ...(process.env.NODE_ENV !== 'production' && status === 500 ? { stack: err.stack } : {}),

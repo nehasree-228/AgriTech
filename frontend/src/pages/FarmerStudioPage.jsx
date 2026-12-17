@@ -16,6 +16,7 @@ export default function FarmerStudioPage() {
   const { user, updateProfile } = useAuth();
   const [products, setProducts] = useState([]);
   const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
 
   const [profileForm, setProfileForm] = useState({
     farmName: user?.farmerProfile?.farmName || '',
@@ -23,6 +24,15 @@ export default function FarmerStudioPage() {
     primaryCrops: (user?.farmerProfile?.primaryCrops || []).join(', '),
     bio: user?.farmerProfile?.bio || '',
   });
+
+  useEffect(() => {
+    setProfileForm({
+      farmName: user?.farmerProfile?.farmName || '',
+      acreage: user?.farmerProfile?.acreage || '',
+      primaryCrops: (user?.farmerProfile?.primaryCrops || []).join(', '),
+      bio: user?.farmerProfile?.bio || '',
+    });
+  }, [user]);
 
   const [productForm, setProductForm] = useState({
     name: '',
@@ -39,8 +49,12 @@ export default function FarmerStudioPage() {
 
   async function loadMyProducts() {
     if (!user) return;
-    const res = await apiRequest(`/products?farmerId=${user._id}`);
-    setProducts(res.products || []);
+    try {
+      const res = await apiRequest(`/products?farmerId=${user._id}`);
+      setProducts(res.products || []);
+    } catch (err) {
+      setError(err.message || 'Failed to load your products.');
+    }
   }
 
   useEffect(() => {
@@ -49,75 +63,103 @@ export default function FarmerStudioPage() {
 
   async function handleSaveProfile(e) {
     e.preventDefault();
-    await updateProfile({
-      farmerProfile: {
-        farmName: profileForm.farmName,
-        acreage: Number(profileForm.acreage || 0),
-        primaryCrops: profileForm.primaryCrops
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean),
-        bio: profileForm.bio,
-      },
-    });
-    setNotice('Farmer profile updated.');
+    setError('');
+    setNotice('');
+    try {
+      await updateProfile({
+        farmerProfile: {
+          farmName: profileForm.farmName,
+          acreage: Number(profileForm.acreage || 0),
+          primaryCrops: profileForm.primaryCrops
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean),
+          bio: profileForm.bio,
+        },
+      });
+      setNotice('Farmer profile updated.');
+    } catch (err) {
+      setError(err.message || 'Failed to update farmer profile.');
+    }
   }
 
   async function handleCreateProduct(e) {
     e.preventDefault();
-    await apiRequest('/products', {
-      method: 'POST',
-      body: {
-        name: productForm.name,
-        category: productForm.category,
-        price: Number(productForm.price),
-        unit: productForm.unit,
-        quantity: Number(productForm.quantity),
-        description: productForm.description,
-        images: productForm.imageUrl ? [productForm.imageUrl] : [],
-        isSurplus: productForm.isSurplus,
-        deal: {
-          isActive: productForm.dealType !== 'none',
-          type: productForm.dealType,
-          discountPercent: Number(productForm.discountPercent || 0),
+    setError('');
+    setNotice('');
+    try {
+      await apiRequest('/products', {
+        method: 'POST',
+        body: {
+          name: productForm.name,
+          category: productForm.category,
+          price: Number(productForm.price),
+          unit: productForm.unit,
+          quantity: Number(productForm.quantity),
+          description: productForm.description,
+          images: productForm.imageUrl ? [productForm.imageUrl] : [],
+          isSurplus: productForm.isSurplus,
+          deal: {
+            isActive: productForm.dealType !== 'none',
+            type: productForm.dealType,
+            discountPercent:
+              productForm.dealType === 'none' ? 0 : Number(productForm.discountPercent || 0),
+          },
         },
-      },
-    });
-    setProductForm({
-      name: '',
-      category: 'Fresh Vegetables',
-      price: '',
-      unit: 'kg',
-      quantity: '',
-      description: '',
-      imageUrl: '',
-      isSurplus: false,
-      dealType: 'none',
-      discountPercent: 0,
-    });
-    setNotice('Product listed on the marketplace.');
-    loadMyProducts();
+      });
+      setProductForm({
+        name: '',
+        category: 'Fresh Vegetables',
+        price: '',
+        unit: 'kg',
+        quantity: '',
+        description: '',
+        imageUrl: '',
+        isSurplus: false,
+        dealType: 'none',
+        discountPercent: 0,
+      });
+      setNotice('Product listed on the marketplace.');
+      loadMyProducts();
+    } catch (err) {
+      setError(err.message || 'Failed to list product.');
+    }
   }
 
   async function toggleAvailability(p) {
-    await apiRequest(`/products/${p._id}`, {
-      method: 'PUT',
-      body: { isAvailable: !p.isAvailable },
-    });
-    loadMyProducts();
+    setError('');
+    try {
+      await apiRequest(`/products/${p._id}`, {
+        method: 'PUT',
+        body: { isAvailable: !p.isAvailable },
+      });
+      loadMyProducts();
+    } catch (err) {
+      setError(err.message || 'Failed to update product availability.');
+    }
   }
 
   async function toggleSurplus(p) {
-    await apiRequest(`/products/${p._id}`, {
-      method: 'PUT',
-      body: { isSurplus: !p.isSurplus },
-    });
-    loadMyProducts();
+    setError('');
+    try {
+      await apiRequest(`/products/${p._id}`, {
+        method: 'PUT',
+        body: { isSurplus: !p.isSurplus },
+      });
+      loadMyProducts();
+    } catch (err) {
+      setError(err.message || 'Failed to update surplus status.');
+    }
   }
 
   async function deleteProduct(id) {
-    await apiRequest(`/products/${id}`, { method: 'DELETE' });
-    loadMyProducts();
+    setError('');
+    try {
+      await apiRequest(`/products/${id}`, { method: 'DELETE' });
+      loadMyProducts();
+    } catch (err) {
+      setError(err.message || 'Failed to delete product.');
+    }
   }
 
   return (
@@ -128,6 +170,12 @@ export default function FarmerStudioPage() {
           Manage your agricultural profile, publish produce listings, and launch daily or weekly deals.
         </p>
       </div>
+
+      {error && (
+        <div className="p-3 rounded-lg bg-[#FDF3F1] border border-[#E5C6BE] text-sm text-[#B84A2D] font-medium">
+          {error}
+        </div>
+      )}
 
       {notice && (
         <div className="p-3 rounded-lg bg-[#E9F3ED] border border-[#B7D7C5] text-sm text-[#1B6B42] font-medium">

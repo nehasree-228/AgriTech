@@ -10,20 +10,26 @@ export default function AdminDashboardPage() {
   const [orders, setOrders] = useState([]);
   const [complaints, setComplaints] = useState([]);
   const [replyText, setReplyText] = useState({});
+  const [error, setError] = useState('');
 
   async function loadDashboard() {
-    const [statsRes, usersRes, prodRes, ordRes, compRes] = await Promise.all([
-      apiRequest('/admin/stats'),
-      apiRequest('/admin/users'),
-      apiRequest('/products'),
-      apiRequest('/orders'),
-      apiRequest('/complaints'),
-    ]);
-    setStats(statsRes);
-    setUsers(usersRes.users || []);
-    setProducts(prodRes.products || []);
-    setOrders(ordRes.orders || []);
-    setComplaints(compRes.complaints || []);
+    setError('');
+    try {
+      const [statsRes, usersRes, prodRes, ordRes, compRes] = await Promise.all([
+        apiRequest('/admin/stats'),
+        apiRequest('/admin/users'),
+        apiRequest('/products'),
+        apiRequest('/orders'),
+        apiRequest('/complaints'),
+      ]);
+      setStats(statsRes);
+      setUsers(usersRes.users || []);
+      setProducts(prodRes.products || []);
+      setOrders(ordRes.orders || []);
+      setComplaints(compRes.complaints || []);
+    } catch (err) {
+      setError(err.message || 'Unable to load admin dashboard.');
+    }
   }
 
   useEffect(() => {
@@ -31,19 +37,29 @@ export default function AdminDashboardPage() {
   }, []);
 
   async function toggleUserActive(u) {
-    await apiRequest(`/admin/users/${u._id}`, {
-      method: 'PATCH',
-      body: { isActive: !u.isActive },
-    });
-    loadDashboard();
+    setError('');
+    try {
+      await apiRequest(`/admin/users/${u._id}`, {
+        method: 'PATCH',
+        body: { isActive: !u.isActive },
+      });
+      loadDashboard();
+    } catch (err) {
+      setError(err.message || 'Failed to update user status.');
+    }
   }
 
   async function resolveComplaint(id, status) {
-    await apiRequest(`/complaints/${id}`, {
-      method: 'PATCH',
-      body: { status, adminResponse: replyText[id] || 'Reviewed by platform administrator.' },
-    });
-    loadDashboard();
+    setError('');
+    try {
+      await apiRequest(`/complaints/${id}`, {
+        method: 'PATCH',
+        body: { status, adminResponse: replyText[id] || 'Reviewed by platform administrator.' },
+      });
+      loadDashboard();
+    } catch (err) {
+      setError(err.message || 'Failed to update complaint.');
+    }
   }
 
   const kpis = stats?.kpis || {};
@@ -60,6 +76,11 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* KPI Cards */}
+      {error && (
+        <div className="p-3.5 rounded-lg bg-[#FDF3F1] border border-[#E5C6BE] text-sm text-[#B84A2D]">
+          {error}
+        </div>
+      )}
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3.5">
         {[
           { label: 'Total Revenue', val: formatINR(kpis.totalRevenue), icon: TrendingUp },

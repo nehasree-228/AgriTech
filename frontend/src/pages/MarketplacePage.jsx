@@ -30,6 +30,7 @@ export default function MarketplacePage() {
   const { addItem } = useCart();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
   const [dealFilter, setDealFilter] = useState('all'); // all | daily | weekly | surplus
@@ -39,6 +40,7 @@ export default function MarketplacePage() {
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setError('');
     const params = new URLSearchParams();
     if (category !== 'All') params.set('category', category);
     if (search.trim()) params.set('search', search.trim());
@@ -49,7 +51,9 @@ export default function MarketplacePage() {
       .then((res) => {
         if (active) setProducts(res.products || []);
       })
-      .catch(() => {})
+      .catch((err) => {
+        if (active) setError(err.message || 'Unable to load marketplace products.');
+      })
       .finally(() => {
         if (active) setLoading(false);
       });
@@ -161,6 +165,11 @@ export default function MarketplacePage() {
 
       {/* Product Grid */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 mt-6">
+        {error && (
+          <div className="mb-4 p-3.5 rounded-lg bg-[#FDF3F1] border border-[#E5C6BE] text-sm text-[#B84A2D]">
+            {error}
+          </div>
+        )}
         {loading ? (
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {[1, 2, 3, 4].map((n) => (

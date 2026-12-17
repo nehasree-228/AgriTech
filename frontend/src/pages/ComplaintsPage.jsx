@@ -11,10 +11,15 @@ export default function ComplaintsPage() {
     description: '',
   });
   const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
 
   async function loadMyComplaints() {
-    const res = await apiRequest('/complaints/my');
-    setComplaints(res.complaints || []);
+    try {
+      const res = await apiRequest('/complaints/my');
+      setComplaints(res.complaints || []);
+    } catch (err) {
+      setError(err.message || 'Unable to load complaints.');
+    }
   }
 
   useEffect(() => {
@@ -23,10 +28,16 @@ export default function ComplaintsPage() {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    await apiRequest('/complaints', { method: 'POST', body: form });
-    setForm({ category: 'order', subject: '', priority: 'medium', description: '' });
-    setNotice('Complaint submitted to platform administrators.');
-    loadMyComplaints();
+    setError('');
+    setNotice('');
+    try {
+      await apiRequest('/complaints', { method: 'POST', body: form });
+      setForm({ category: 'order', subject: '', priority: 'medium', description: '' });
+      setNotice('Complaint submitted to platform administrators.');
+      loadMyComplaints();
+    } catch (err) {
+      setError(err.message || 'Failed to submit complaint.');
+    }
   }
 
   return (
@@ -39,6 +50,11 @@ export default function ComplaintsPage() {
           <MessageSquareWarning className="w-4 h-4 text-[#B84A2D]" />
           Submit Complaint or Support Ticket
         </div>
+        {error && (
+          <div className="p-2.5 rounded-lg bg-[#FDF3F1] border border-[#E5C6BE] text-xs text-[#B84A2D] font-medium">
+            {error}
+          </div>
+        )}
         {notice && (
           <div className="p-2.5 rounded-lg bg-[#E9F3ED] text-xs text-[#1B6B42] font-medium">
             {notice}

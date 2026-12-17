@@ -24,10 +24,11 @@ router.get('/', async (req, res, next) => {
       filter['deal.isActive'] = true;
     }
     if (search) {
+      const safeSearch = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       filter.$or = [
-        { name: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } },
-        { location: { $regex: search, $options: 'i' } },
+        { name: { $regex: safeSearch, $options: 'i' } },
+        { description: { $regex: safeSearch, $options: 'i' } },
+        { location: { $regex: safeSearch, $options: 'i' } },
       ];
     }
 
@@ -69,8 +70,21 @@ router.get('/:id', async (req, res, next) => {
 
 router.post('/', protect, authorize('farmer', 'admin'), async (req, res, next) => {
   try {
+    const rawDeal = req.body.deal || {};
+    const dealType = ['daily', 'weekly'].includes(rawDeal.type) ? rawDeal.type : 'none';
+    const deal =
+      dealType === 'none' || !rawDeal.isActive
+        ? { isActive: false, type: 'none', discountPercent: 0 }
+        : {
+            isActive: true,
+            type: dealType,
+            discountPercent: Number(rawDeal.discountPercent || 0),
+            expiresAt: rawDeal.expiresAt || null,
+          };
+
     const payload = {
       ...req.body,
+      deal,
       farmer: req.user.role === 'admin' && req.body.farmer ? req.body.farmer : req.user._id,
       location: req.body.location || req.user.location || '',
     };

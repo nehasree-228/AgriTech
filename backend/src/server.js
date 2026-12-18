@@ -1,29 +1,31 @@
-import dotenv from 'dotenv';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import 'dotenv/config';
+import mongoose from 'mongoose';
 import app from './app.js';
-import { connectDB } from '../../database/config/db.js';
-import { seedIfEmpty } from '../../database/seed/seedData.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-dotenv.config({ path: path.resolve(__dirname, '../.env') });
-dotenv.config();
+const PORT = process.env.PORT || 5001;
 
-const PORT = process.env.PORT || 5000;
-
-async function start() {
+const startServer = async () => {
   try {
-    await connectDB();
-    if (process.env.NODE_ENV !== 'production' || process.env.SEED_ON_EMPTY === 'true') {
-      await seedIfEmpty();
+    // Check MongoDB configuration
+    if (!process.env.MONGO_URI) {
+      throw new Error('MONGO_URI is missing in .env file');
     }
+
+    // Connect MongoDB
+    await mongoose.connect(process.env.MONGO_URI);
+
+    console.log('MongoDB connected successfully');
+
+    // Start Express server
     app.listen(PORT, () => {
-      console.log(`AgriTech API server running on http://localhost:${PORT}`);
+      console.log(`Backend running on port ${PORT}`);
+      console.log(`Health: http://localhost:${PORT}/api/health`);
     });
-  } catch (err) {
-    console.error('Failed to start server:', err);
+
+  } catch (error) {
+    console.error('Backend startup error:', error.message);
     process.exit(1);
   }
-}
+};
 
-start();
+startServer();
